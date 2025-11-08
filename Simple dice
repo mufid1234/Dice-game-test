@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+contract DiceGuessGame {
+    address public owner;
+    uint256 public rewardAmount;
+
+    event GamePlayed(address indexed player, uint256 guess, uint256 result, bool success);
+    event RewardUpdated(uint256 newReward);
+    event Funded(address from, uint256 amount);
+
+    constructor() payable {
+        owner = msg.sender;
+        rewardAmount = 0.001 ether; // default hadiah
+    }
+
+    function setReward(uint256 _newReward) external onlyOwner {
+        rewardAmount = _newReward;
+        emit RewardUpdated(_newReward);
+    }
+
+    function fundContract() external payable {
+        emit Funded(msg.sender, msg.value);
+    }
+
+    function play(uint256 _guess) external {
+        require(_guess >= 1 && _guess <= 6, "Guess must be between 1 and 6");
+        require(address(this).balance >= rewardAmount, "Not enough contract balance");
+
+        // pseudo-random hasil dadu
+        uint256 random = uint256(
+            keccak256(abi.encodePacked(block.timestamp, msg.sender, blockhash(block.number - 1)))
+        ) % 6 + 1;
+
+        bool win = (_guess == random);
+        if (win) {
+            payable(msg.sender).transfer(rewardAmount);
+        }
+
+        emit GamePlayed(msg.sender, _guess, random, win);
+    }
+
+    function withdraw() external onlyOwner {
+        payable(owner).transfer(address(this).balance);
+    }
+
+    modifier onlyOwner() {
+        require(msg.sender == owner, "Only owner");
+        _;
+    }
+}
